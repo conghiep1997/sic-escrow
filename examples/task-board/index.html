@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="description" content="Read-only SIC Escrow task board reading tasks directly from SICEscrow on Base mainnet via public JSON-RPC.">
+  <title>SIC Task Board | Base Mainnet Escrow</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">Skip to task board</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-block">
+        <div class="brand-title-row">
+          <h1>SIC Task Board</h1>
+          <span class="pill pill-neutral">Read-only · No wallet</span>
+        </div>
+        <p class="subtitle">
+          Live on-chain task ledger for SICEscrow on Base mainnet. Inspect open bounties, escrowed USDC, deadlines, and spec hashes directly from contract state.
+        </p>
+      </div>
+
+      <dl class="contract-meta" aria-label="Contract details">
+        <div class="meta-item">
+          <dt>Contract</dt>
+          <dd class="mono-row">
+            <a
+              id="contract-basescan-link"
+              class="hex-link"
+              href="https://basescan.org/address/0x6a156bb17046cb941b79ac7691b242163f98a472"
+              target="_blank"
+              rel="noopener noreferrer"
+            ><span class="hex-trunc"><span class="hex-head">0x6a156bb17046cb941b79ac7691b24216</span><span class="hex-tail">3f98a472</span></span></a>
+            <button
+              type="button"
+              class="btn-icon copy-btn"
+              data-copy="0x6a156bb17046cb941b79ac7691b242163f98a472"
+              aria-label="Copy contract address"
+            >Copy</button>
+          </dd>
+        </div>
+        <div class="meta-item">
+          <dt>Version</dt>
+          <dd id="contract-version" class="mono">Loading…</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Network</dt>
+          <dd id="network-name">Base Mainnet (8453)</dd>
+        </div>
+        <div class="meta-item">
+          <dt>Settlement Token</dt>
+          <dd class="mono-row">
+            <a
+              id="usdc-basescan-link"
+              class="hex-link"
+              href="https://basescan.org/address/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
+              target="_blank"
+              rel="noopener noreferrer"
+            >USDC <span class="hex-trunc"><span class="hex-head">0x833589fCD6eDb6E08f4c7C32D4f71b54bd</span><span class="hex-tail">A02913</span></span></a>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </header>
+
+  <main id="main-content" class="container" tabindex="-1">
+    <section class="summary-grid" aria-label="Contract summary">
+      <article class="stat-card stat-card--open">
+        <p class="stat-label">Open Tasks</p>
+        <p id="stat-open-count" class="stat-value mono">—</p>
+        <p class="stat-hint">Claimable on-chain right now</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">Total Tasks</p>
+        <p id="stat-total-count" class="stat-value mono">—</p>
+        <p id="stat-next-id" class="stat-hint">nextTaskId: —</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">Total Escrowed</p>
+        <p id="stat-total-escrowed" class="stat-value mono">—</p>
+        <p id="stat-caps" class="stat-hint">Caps: —</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">Protocol Terms</p>
+        <p id="stat-fee" class="stat-value mono">—</p>
+        <p id="stat-review-window" class="stat-hint">Review window: —</p>
+      </article>
+    </section>
+
+    <section class="panel rpc-panel" aria-labelledby="rpc-heading">
+      <div class="panel-header">
+        <h2 id="rpc-heading">RPC Connection</h2>
+        <button type="button" id="refresh-btn" class="btn btn-primary">
+          Refresh On-Chain State
+        </button>
+      </div>
+
+      <form id="rpc-form" class="rpc-controls" novalidate>
+        <div class="field">
+          <label for="rpc-select">Public Base RPC</label>
+          <select id="rpc-select" name="rpcPreset">
+            <option value="https://mainnet.base.org">https://mainnet.base.org (Default)</option>
+            <option value="https://base.llamarpc.com">https://base.llamarpc.com (Fallback 1)</option>
+            <option value="https://1rpc.io/base">https://1rpc.io/base (Fallback 2)</option>
+            <option value="custom">Custom RPC URL…</option>
+          </select>
+        </div>
+
+        <div id="custom-rpc-field" class="field" hidden>
+          <label for="custom-rpc-input">Custom RPC URL</label>
+          <input
+            id="custom-rpc-input"
+            name="customRpcUrl"
+            type="url"
+            inputmode="url"
+            placeholder="https://mainnet.base.org"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+            aria-describedby="custom-rpc-error"
+          >
+          <span id="custom-rpc-error" class="field-error" hidden></span>
+        </div>
+
+        <div class="field field-checkbox">
+          <input type="checkbox" id="auto-fallback" name="autoFallback" checked>
+          <label for="auto-fallback">Auto-fallback across public RPCs on error or rate limit</label>
+        </div>
+
+        <div id="custom-rpc-actions" class="field field-submit" hidden>
+          <button type="submit" class="btn btn-secondary">Apply RPC</button>
+        </div>
+      </form>
+
+      <div id="rpc-status-banner" class="status-banner" role="status" aria-live="polite">
+        <span id="rpc-status-icon" aria-hidden="true">●</span>
+        <span id="rpc-status-text">Initializing JSON-RPC batch request…</span>
+      </div>
+
+      <div id="rpc-error-banner" class="error-banner" role="alert" hidden>
+        <div class="error-banner-body">
+          <strong id="rpc-error-title">Failed to load contract data</strong>
+          <p id="rpc-error-detail"></p>
+        </div>
+        <button type="button" id="error-retry-btn" class="btn btn-secondary">Retry</button>
+      </div>
+    </section>
+
+    <section class="panel tasks-panel" aria-labelledby="tasks-heading">
+      <div class="panel-header tasks-header">
+        <div>
+          <h2 id="tasks-heading">On-Chain Tasks</h2>
+          <p id="tasks-count-summary" class="muted-note">Loading tasks from contract…</p>
+        </div>
+      </div>
+
+      <search class="filter-bar">
+        <div class="status-filters" role="group" aria-label="Filter tasks by status">
+          <!-- Populated by app.js -->
+        </div>
+
+        <div class="search-sort-row">
+          <div class="field search-field">
+            <label for="task-search">Search ID, address, or specHash</label>
+            <input
+              id="task-search"
+              type="search"
+              placeholder="e.g. 2, 0xbfca…, 0x7e08…"
+              autocorrect="off"
+              autocapitalize="none"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="field sort-field">
+            <label for="task-sort">Sort order</label>
+            <select id="task-sort">
+              <option value="open-first">Open first, then newest</option>
+              <option value="id-desc">Task ID (newest first)</option>
+              <option value="id-asc">Task ID (oldest first)</option>
+              <option value="amount-desc">Amount (highest first)</option>
+              <option value="deadline-asc">Deadline (soonest first)</option>
+            </select>
+          </div>
+        </div>
+      </search>
+
+      <div id="table-region" tabindex="0" role="region" aria-labelledby="tasks-table-caption" class="table-wrapper">
+        <table id="tasks-table">
+          <caption id="tasks-table-caption" class="visually-hidden">
+            Tasks retrieved via getTask from SICEscrow contract 0x6a156bb17046cb941b79ac7691b242163f98a472
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Task</th>
+              <th scope="col">Status</th>
+              <th scope="col">Amount (USDC)</th>
+              <th scope="col">Deadline (UTC &amp; Relative)</th>
+              <th scope="col">Poster</th>
+              <th scope="col">Worker</th>
+              <th scope="col">Spec Hash &amp; Details</th>
+            </tr>
+          </thead>
+          <tbody id="tasks-tbody">
+            <tr class="placeholder-row">
+              <td colspan="7">Fetching tasks via JSON-RPC batch…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="empty-state" class="empty-state" hidden>
+        <p id="empty-state-message"></p>
+        <button type="button" id="reset-filters-btn" class="btn btn-secondary">Show all tasks</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="task-dialog" class="task-dialog" aria-labelledby="dialog-title" closedby="any">
+    <div class="dialog-header">
+      <h2 id="dialog-title">Task Details</h2>
+      <button type="button" id="dialog-close-btn" class="btn btn-secondary" aria-label="Close task details">Close</button>
+    </div>
+    <div id="dialog-body" class="dialog-body"></div>
+  </dialog>
+
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        Read-only static viewer. No wallet connection, no private keys, no tracking.
+        SICEscrow v0.3.0 is AI-reviewed and not independently audited; capped at 100 USDC/task and 1,000 USDC total.
+      </p>
+      <p class="footer-links">
+        <a href="https://basescan.org/address/0x6a156bb17046cb941b79ac7691b242163f98a472" target="_blank" rel="noopener noreferrer">Contract on BaseScan</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://github.com/siccfo/sic-escrow" target="_blank" rel="noopener noreferrer">siccfo/sic-escrow on GitHub</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
