@@ -533,6 +533,9 @@
     };
 
     const chainId = Number(BigInt(requireResult("chainId")));
+    if (chainId !== EXPECTED_CHAIN_ID) {
+      throw new RpcError(`RPC reported chain ${chainId}. Expected Base mainnet (${EXPECTED_CHAIN_ID}).`);
+    }
     const version = decodeString(requireResult("version"));
     const nextTaskId = decodeUint256(requireResult("nextTaskId"));
     const totalEscrowed = decodeUint256(requireResult("totalEscrowed"));
@@ -565,46 +568,10 @@
       taskCalls.forEach((call, idx) => {
         const entry = taskResults[idx];
         if (entry.error || !entry.result || entry.result === "0x") {
-          tasks.push({
-            id: BigInt(call.taskId),
-            decodeError: entry.error?.message || "Empty task response",
-            status: 0,
-            statusName: "None",
-            amount: 0n,
-            deadline: 0n,
-            postedAt: 0n,
-            submittedAt: 0n,
-            feeBpsSnapshot: 0,
-            poster: ZERO_ADDRESS,
-            worker: ZERO_ADDRESS,
-            hasWorker: false,
-            specHash: ZERO_HASH,
-            resultHash: ZERO_HASH,
-            disputeReasonHash: ZERO_HASH,
-          });
-          return;
+          const detail = entry.error?.message || "Empty task response";
+          throw new RpcError(`getTask(${call.taskId}): ${detail}`);
         }
-        try {
-          tasks.push(decodeTask(call.taskId, entry.result));
-        } catch (decodeErr) {
-          tasks.push({
-            id: BigInt(call.taskId),
-            decodeError: decodeErr.message,
-            status: 0,
-            statusName: "None",
-            amount: 0n,
-            deadline: 0n,
-            postedAt: 0n,
-            submittedAt: 0n,
-            feeBpsSnapshot: 0,
-            poster: ZERO_ADDRESS,
-            worker: ZERO_ADDRESS,
-            hasWorker: false,
-            specHash: ZERO_HASH,
-            resultHash: ZERO_HASH,
-            disputeReasonHash: ZERO_HASH,
-          });
-        }
+        tasks.push(decodeTask(call.taskId, entry.result));
       });
     }
 
@@ -927,22 +894,18 @@
 
         state.board = loaded;
         const nowUtc = formatUtcTimestamp(BigInt(Math.floor(Date.now() / 1000)))?.display ?? "just now";
-        const chainWarn =
-          loaded.meta.chainId !== EXPECTED_CHAIN_ID
-            ? ` (Warning: RPC reported chain ${loaded.meta.chainId}, expected ${EXPECTED_CHAIN_ID})`
-            : "";
 
         if (failures.length > 0) {
           const failNote = failures.map((f) => `${f.rpcUrl} (${f.message})`).join("; ");
           dom.rpcStatusBanner.dataset.state = "fallback";
           dom.rpcStatusText.textContent =
             `Connected via fallback ${loaded.rpcUrl} (${loaded.batchRequests} batch requests) · ` +
-            `Updated ${nowUtc}${chainWarn} · Primary failed: ${failNote}`;
+            `Updated ${nowUtc} · Primary failed: ${failNote}`;
         } else {
           dom.rpcStatusBanner.dataset.state = "ok";
           dom.rpcStatusText.textContent =
             `Connected to ${loaded.rpcUrl} (${loaded.batchRequests} JSON-RPC batch${loaded.batchRequests === 1 ? "" : "es"}) · ` +
-            `Updated ${nowUtc}${chainWarn}`;
+            `Updated ${nowUtc}`;
         }
 
         renderBoard();
@@ -960,10 +923,7 @@
       const { meta, tasks } = state.board;
 
       dom.contractVersion.textContent = meta.version;
-      dom.networkName.textContent =
-        meta.chainId === EXPECTED_CHAIN_ID
-          ? `Base Mainnet (${meta.chainId})`
-          : `Chain ${meta.chainId} (Expected ${EXPECTED_CHAIN_ID})`;
+      dom.networkName.textContent = `Base Mainnet (${meta.chainId})`;
 
       const usdcAddr = meta.usdc || DEFAULT_USDC_ADDRESS;
       dom.usdcLink.href = `${BASESCAN_ORIGIN}/address/${encodeURIComponent(usdcAddr)}`;
@@ -1195,7 +1155,7 @@
             ),
           ),
           el("td", {}, workerCell),
-          el("td", {}, task.decodeError ? el("span", { className: "cell-sub--warn", text: task.decodeError }) : specCell),
+          el("td", {}, specCell),
         );
       });
 
