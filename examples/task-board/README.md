@@ -4,7 +4,7 @@ Static, zero-dependency web viewer for tasks on the live **SICEscrow** contract 
 
 - **100% static**: Plain HTML, CSS, and JavaScript (`index.html`, `styles.css`, `app.js`). No build step, no backend, no wallet connection, no private keys, and no third-party tracking or CDN scripts.
 - **JSON-RPC batching**: Reads contract metadata (`VERSION`, `nextTaskId`, `totalEscrowed`, `feeBps`, `maxTaskAmount`, `maxTotalEscrowed`, `newTasksPaused`, `reviewWindow`, `usdc`, `arbiter`, `feeRecipient`) in one `eth_call` batch and fetches tasks (`getTask(1..nextTaskId-1)`) in chunked batches of up to 25 calls.
-- **Configurable public RPC + failover**: Defaults to `https://mainnet.base.org` with automatic fallback to `https://base.llamarpc.com` and `https://1rpc.io/base` on network errors, 5xx responses, or HTTP 429 rate limits. Supports entering a custom RPC URL in the UI or via `?rpc=<url>`.
+- **Configurable public RPC + failover**: Defaults to `https://mainnet.base.org` with automatic fallback to `https://base.llamarpc.com` and `https://1rpc.io/base` on network errors, HTTP 5xx or 429 responses, a chain ID other than Base mainnet, or an incomplete or malformed task batch. Supports entering a custom RPC URL in the UI or via `?rpc=<url>`.
 - **Open-task visibility & filtering**: Highlights `Open` claimable tasks visually, supports filtering by any status (or `?status=Open`), search by task ID/address/`specHash`, sorting, BaseScan links, and a full task-details modal.
 
 > **Note on settled task amounts:** `SICEscrow` v0.3.0 zeroes `task.amount` when a task is `Accepted`, `Refunded`, `Resolved`, or `Cancelled`. Terminal tasks therefore report `0.000000 USDC` remaining in escrow on-chain.
@@ -28,7 +28,7 @@ npx serve examples/task-board
 
 Optional URL parameters:
 
-- `?rpc=https://1rpc.io/base` — preselects an RPC endpoint (must be `https://`, or `http://localhost` / `http://127.0.0.1` for local Anvil).
+- `?rpc=https://1rpc.io/base` — preselects an RPC endpoint (must be `https://`, or `http://localhost` / `http://127.0.0.1` for a local Base mainnet fork that reports chain ID 8453).
 - `?status=Open` — starts filtered to a specific status (`All`, `Open`, `Assigned`, `Submitted`, `Disputed`, `Accepted`, `Refunded`, `Resolved`, `Cancelled`).
 
 ## Deploy to GitHub Pages
@@ -96,3 +96,11 @@ curl -sS -X POST https://mainnet.base.org \
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Offline RPC tests
+
+Run the mocked RPC tests from the repository root with Node.js 20.18 or later:
+
+~~~sh
+node --test examples/task-board/app.test.cjs
+~~~
